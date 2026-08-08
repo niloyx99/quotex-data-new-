@@ -864,7 +864,7 @@ class Handler(BaseHTTPRequestHandler):
         )
 
 
-# Vercel BaseHTTPRequestHandler alias (docs require lowercase `handler`)
+# Vercel docs: BaseHTTPRequestHandler entry must be lowercase `handler`
 handler = Handler
 
 

@@ -1,25 +1,30 @@
 """
-Vercel ASGI entrypoint (FastAPI).
-Local long-running server remains: python view_data.py
+Vercel / FastAPI entrypoint — `app` must exist at import time.
+Heavy Quotex worker is lazy-loaded inside routes.
 """
 
 from __future__ import annotations
 
 import os
 import threading
-from contextlib import asynccontextmanager
+import time
 from pathlib import Path
 
-from dotenv import load_dotenv
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-SCRIPT_DIR = Path(__file__).resolve().parent
-load_dotenv(SCRIPT_DIR / ".env")
+app = FastAPI(title="Quotex Signal Feed")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 _worker_started = False
 _worker_lock = threading.Lock()
+SCRIPT_DIR = Path(__file__).resolve().parent
 
 
 def _boot_once() -> None:
@@ -28,6 +33,12 @@ def _boot_once() -> None:
         if _worker_started:
             return
         _worker_started = True
+        try:
+            from dotenv import load_dotenv
+
+            load_dotenv(SCRIPT_DIR / ".env")
+        except Exception:
+            pass
         try:
             from mongo_store import init_mongo
 
@@ -39,25 +50,10 @@ def _boot_once() -> None:
 
             DATA_DIR.mkdir(parents=True, exist_ok=True)
             replace_markets({})
-            set_meta(live=False, status="starting (vercel)")
+            set_meta(live=False, status="starting")
             start_live_thread()
         except Exception as e:
             print(f"[app] worker start failed: {e}")
-
-
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    _boot_once()
-    yield
-
-
-app = FastAPI(title="Quotex Signal Feed", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 
 @app.get("/")
@@ -66,13 +62,12 @@ app.add_middleware(
 @app.get("/api")
 @app.get("/signal")
 def live_feed(
-    symbol: str = Query("", alias="symbol"),
-    asset: str = Query("", alias="asset"),
+    symbol: str = Query(""),
+    asset: str = Query(""),
     history: int = Query(0, ge=0, le=360),
 ):
     _boot_once()
     from view_data import HISTORY_KEEP, ensure_market_sync, get_payload
-    import time
 
     sym = (symbol or asset or "").strip()
     hist = max(0, min(int(history or 0), HISTORY_KEEP))
@@ -92,12 +87,15 @@ def live_feed(
 @app.get("/health")
 def health():
     _boot_once()
-    from view_data import get_payload
+    try:
+        from view_data import get_payload
 
-    p = get_payload(symbol="", history=0)
-    return {
-        "ok": True,
-        "live": p.get("live"),
-        "status": p.get("status"),
-        "platform": "vercel" if os.getenv("VERCEL") else "local",
-    }
+        p = get_payload(symbol="", history=0)
+        return {
+            "ok": True,
+            "live": p.get("live"),
+            "status": p.get("status"),
+            "platform": "vercel" if os.getenv("VERCEL") else "local",
+        }
+    except Exception as e:
+        return {"ok": True, "live": False, "status": str(e), "platform": "vercel"}

@@ -1,21 +1,25 @@
 [project]
 name = "quotex-data-new"
-version = "1.0.0"
-description = "Quotex 1m OHLC signal-bot market feed"
-requires-python = ">=3.11"
+version = "0.1.0"
+requires-python = ">=3.12"
 dependencies = [
-  "fastapi>=0.115.0",
-  "python-dotenv>=1.0.0",
-  "websocket-client>=1.6.0",
-  "requests>=2.31.0",
-  "beautifulsoup4>=4.12.0",
-  "urllib3>=2.0.0",
-  "certifi>=2023.0.0",
-  "fake-useragent>=1.4.0",
-  "numpy>=1.24.0",
-  "orjson>=3.9.0",
-  "pymongo>=4.6.0",
+    "fastapi>=0.117.1",
+    "python-dotenv>=1.0.0",
+    "websocket-client>=1.6.0",
+    "requests>=2.31.0",
+    "beautifulsoup4>=4.12.0",
+    "urllib3>=2.0.0",
+    "certifi>=2023.0.0",
+    "fake-useragent>=1.4.0",
+    "numpy>=1.24.0",
+    "orjson>=3.9.0",
+    "pymongo>=4.6.0",
 ]
 
+# Legacy (older Vercel Python builders)
+[project.scripts]
+app = "app:app"
+
+# Current Vercel Python runtime
 [tool.vercel]
 entrypoint = "app:app"

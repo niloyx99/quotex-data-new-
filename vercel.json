@@ -1,11 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
   "regions": ["sin1"],
   "functions": {
     "app.py": {
       "maxDuration": 60,
-      "memory": 1024
+      "memory": 1024,
+      "excludeFiles": "{data/**,*.csv,.venv/**,__pycache__/**,**/*.pyc,Dockerfile,Procfile,railway.toml,render.yaml,DEPLOY.md,walkthrough.md,run-*.bat}"
     }
   }
 }
