@@ -16,10 +16,8 @@ dependencies = [
     "pymongo>=4.6.0",
 ]
 
-# Legacy (older Vercel Python builders)
 [project.scripts]
 app = "app:app"
 
-# Current Vercel Python runtime
 [tool.vercel]
 entrypoint = "app:app"
