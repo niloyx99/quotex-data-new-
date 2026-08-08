@@ -50,4 +50,12 @@ python view_data.py
 # or run-viewer.bat
 ```
 
-API: `http://127.0.0.1:8787/?symbol=NZDUSD_otc&history=30`
+## Vercel (experimental)
+
+Build entrypoint is configured in `pyproject.toml` → `app:app`.
+
+Set env on Vercel project:
+`QUOTEX_EMAIL`, `QUOTEX_PASSWORD`, optional `MONGODB_URI`.
+
+Redeploy after push. Live WebSocket may still be flaky on serverless —
+prefer Railway/Render for production feed.

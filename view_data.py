@@ -864,6 +864,10 @@ class Handler(BaseHTTPRequestHandler):
         )
 
 
+# Vercel BaseHTTPRequestHandler alias (docs require lowercase `handler`)
+handler = Handler
+
+
 def main() -> None:
     global HOST, PORT
 
