@@ -680,6 +680,91 @@ def ensure_market_sync(query: str, timeout: float = 28.0) -> bool:
     return False
 
 
+async def _fetch_symbol_once_async(query: str) -> bool:
+    """
+    Serverless-safe path: connect Quotex in THIS request, fetch one symbol, store in memory.
+    Used on Vercel where background live_worker cannot stay warm.
+    """
+    from dotenv import load_dotenv
+    from pyquotex.stable_api import Quotex
+
+    load_dotenv(SCRIPT_DIR / ".env")
+    email = (os.getenv("QUOTEX_EMAIL") or "").strip()
+    password = (os.getenv("QUOTEX_PASSWORD") or "").strip()
+    if not email or not password or email.startswith("your_"):
+        set_meta(live=False, status="missing QUOTEX_EMAIL / QUOTEX_PASSWORD")
+        return False
+
+    candidates = resolve_asset_candidates(query)
+    if not candidates:
+        set_meta(live=False, status=f"unknown asset: {query}")
+        return False
+
+    set_meta(live=False, status=f"ondemand connect for {query}...")
+    client = Quotex(
+        email=email,
+        password=password,
+        lang="en",
+        host="market-qx.trade",
+        root_path=str(SCRIPT_DIR),
+    )
+    client.debug_ws_enable = False
+
+    check, msg = await connect_live(client, email, attempts=2)
+    if not check:
+        set_meta(live=False, status=f"connect failed: {msg}")
+        return False
+
+    try:
+        await client.get_instruments()
+    except Exception as e:
+        print(f"[ondemand instruments] {e}")
+
+    set_meta(live=True, status=f"ondemand fetch {query}")
+    try_order = [c for c in candidates if c in _MARKET_BY_CODE] + [
+        c for c in candidates if c not in _MARKET_BY_CODE
+    ]
+
+    ok = False
+    for code in try_order[:4]:
+        label = _MARKET_BY_CODE.get(code, code)
+        try:
+            if await fetch_and_store(client, label, code, aliases=candidates + [query]):
+                ok = True
+                set_meta(live=True, status=f"live · {code}")
+                break
+        except Exception as e:
+            print(f"[ondemand] {code}: {e}")
+
+    try:
+        await client.close()
+    except Exception:
+        pass
+
+    if not ok:
+        set_meta(live=False, status=f"no candles for {query}")
+    return ok
+
+
+def fetch_symbol_blocking(query: str) -> bool:
+    """Blocking wrapper for serverless / when live loop is not ready."""
+    q = (query or "").strip()
+    if not q:
+        return False
+    # Already cached?
+    with _lock:
+        rows = list(_state["markets"].values())
+    for row in rows:
+        if match_symbol(q, row):
+            return True
+    try:
+        return bool(asyncio.run(_fetch_symbol_once_async(q)))
+    except Exception as e:
+        set_meta(live=False, status=f"ondemand error: {e}")
+        print(f"[ondemand] {e}")
+        return False
+
+
 async def live_worker() -> None:
     from dotenv import load_dotenv
     from pyquotex.stable_api import Quotex

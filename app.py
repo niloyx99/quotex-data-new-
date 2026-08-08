@@ -1,6 +1,7 @@
 """
 Vercel / FastAPI entrypoint — `app` must exist at import time.
-Heavy Quotex worker is lazy-loaded inside routes.
+On Vercel: per-request Quotex fetch (background worker cannot stay live).
+Local: background live_worker + ensure_market_sync.
 """
 
 from __future__ import annotations
@@ -27,6 +28,10 @@ _worker_lock = threading.Lock()
 SCRIPT_DIR = Path(__file__).resolve().parent
 
 
+def _is_vercel() -> bool:
+    return bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+
+
 def _boot_once() -> None:
     global _worker_started
     with _worker_lock:
@@ -45,6 +50,19 @@ def _boot_once() -> None:
             init_mongo()
         except Exception:
             pass
+
+        # Background live loop only off-Vercel (Railway/VPS/local)
+        if _is_vercel():
+            try:
+                from view_data import DATA_DIR, replace_markets, set_meta
+
+                DATA_DIR.mkdir(parents=True, exist_ok=True)
+                replace_markets({})
+                set_meta(live=False, status="vercel ondemand mode")
+            except Exception as e:
+                print(f"[app] init failed: {e}")
+            return
+
         try:
             from view_data import DATA_DIR, replace_markets, set_meta, start_live_thread
 
@@ -54,6 +72,15 @@ def _boot_once() -> None:
             start_live_thread()
         except Exception as e:
             print(f"[app] worker start failed: {e}")
+
+
+def _runtime_ready() -> bool:
+    try:
+        from view_data import _runtime
+
+        return bool(_runtime.get("client") and _runtime.get("loop"))
+    except Exception:
+        return False
 
 
 @app.get("/")
@@ -67,21 +94,35 @@ def live_feed(
     history: int = Query(0, ge=0, le=360),
 ):
     _boot_once()
-    from view_data import HISTORY_KEEP, ensure_market_sync, get_payload
+    from view_data import (
+        HISTORY_KEEP,
+        ensure_market_sync,
+        fetch_symbol_blocking,
+        get_payload,
+    )
 
     sym = (symbol or asset or "").strip()
     hist = max(0, min(int(history or 0), HISTORY_KEEP))
+    if hist <= 0:
+        hist = 30
 
-    if sym:
+    if not sym:
+        # Default symbol so bare URL still returns candles (helps QX backend + browser checks)
+        sym = "EURUSD_otc"
+
+    # Prefer shared live loop when ready; otherwise blocking ondemand connect
+    if _is_vercel() or not _runtime_ready():
+        fetch_symbol_blocking(sym)
+    else:
         ensure_market_sync(sym, timeout=25.0)
         payload = get_payload(symbol=sym, history=hist)
         if payload.get("count", 0) == 0:
             time.sleep(0.4)
             ensure_market_sync(sym, timeout=15.0)
-            payload = get_payload(symbol=sym, history=hist)
-        return JSONResponse(payload)
+            if get_payload(symbol=sym, history=hist).get("count", 0) == 0:
+                fetch_symbol_blocking(sym)
 
-    return JSONResponse(get_payload(symbol="", history=hist))
+    return JSONResponse(get_payload(symbol=sym, history=hist))
 
 
 @app.get("/health")
@@ -95,7 +136,8 @@ def health():
             "ok": True,
             "live": p.get("live"),
             "status": p.get("status"),
-            "platform": "vercel" if os.getenv("VERCEL") else "local",
+            "platform": "vercel" if _is_vercel() else "local",
+            "mode": "ondemand" if _is_vercel() else "live-worker",
         }
     except Exception as e:
         return {"ok": True, "live": False, "status": str(e), "platform": "vercel"}
