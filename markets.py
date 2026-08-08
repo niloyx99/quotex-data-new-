@@ -1,0 +1,77 @@
+"""
+Markets for live signal feed + historical download.
+Indices (Nikkei, FTSE, CAC, etc.) intentionally excluded.
+"""
+
+# (display label, Quotex asset code)
+MARKETS = [
+    # --- Forex (as shown on Quotex) ---
+    ("NZD/CAD (OTC)", "NZDCAD_otc"),
+    ("USD/INR (OTC)", "USDINR_otc"),
+    ("USD/MXN (OTC)", "USDMXN_otc"),
+    ("USD/BRL (OTC)", "BRLUSD_otc"),
+    ("USD/JPY", "USDJPY"),
+    ("AUD/JPY", "AUDJPY"),
+    ("CAD/CHF (OTC)", "CADCHF_otc"),
+    ("EUR/USD", "EURUSD"),
+    ("EUR/USD (OTC)", "EURUSD_otc"),
+    ("AUD/CAD", "AUDCAD"),
+    ("AUD/USD", "AUDUSD"),
+    ("EUR/JPY", "EURJPY"),
+    ("EUR/NZD (OTC)", "EURNZD_otc"),
+    ("GBP/NZD (OTC)", "GBPNZD_otc"),
+    ("USD/DZD (OTC)", "USDDZD_otc"),
+    ("USD/PKR (OTC)", "USDPKR_otc"),
+    ("EUR/CAD", "EURCAD"),
+    ("NZD/USD (OTC)", "NZDUSD_otc"),
+    ("GBP/USD", "GBPUSD"),
+    ("USD/ARS (OTC)", "USDARS_otc"),
+    ("USD/ZAR (OTC)", "USDZAR_otc"),
+    ("AUD/CHF", "AUDCHF"),
+    ("GBP/CAD", "GBPCAD"),
+    ("CAD/JPY", "CADJPY"),
+    ("GBP/AUD", "GBPAUD"),
+    ("GBP/JPY", "GBPJPY"),
+    ("USD/CAD", "USDCAD"),
+    ("USD/CHF", "USDCHF"),
+    ("USD/EGP (OTC)", "USDEGP_otc"),
+    ("CHF/JPY", "CHFJPY"),
+    ("EUR/CHF", "EURCHF"),
+    ("NZD/CHF (OTC)", "NZDCHF_otc"),
+    ("NZD/JPY (OTC)", "NZDJPY_otc"),
+    ("USD/BDT (OTC)", "USDBDT_otc"),
+    ("USD/COP (OTC)", "USDCOP_otc"),
+    ("USD/IDR (OTC)", "USDIDR_otc"),
+    ("USD/NGN (OTC)", "USDNGN_otc"),
+    ("USD/PHP (OTC)", "USDPHP_otc"),
+    ("EUR/AUD", "EURAUD"),
+    ("GBP/CHF", "GBPCHF"),
+    ("AUD/NZD (OTC)", "AUDNZD_otc"),
+    ("EUR/GBP", "EURGBP"),
+    # --- Crypto OTC ---
+    ("Axie Infinity (OTC)", "AXSUSD_otc"),
+    ("Bitcoin (OTC)", "BTCUSD_otc"),
+    ("Dash (OTC)", "DASUSD_otc"),
+    ("Ethereum Classic (OTC)", "ETCUSD_otc"),
+    ("Solana (OTC)", "SOLUSD_otc"),
+    ("Trump (OTC)", "TRUUSD_otc"),
+    ("Binance Coin (OTC)", "BNBUSD_otc"),
+    ("Ethereum (OTC)", "ETHUSD_otc"),
+    ("Bitcoin Cash (OTC)", "BCHUSD_otc"),
+    ("Chainlink (OTC)", "LINUSD_otc"),
+    ("Toncoin (OTC)", "TONUSD_otc"),
+    ("Avalanche (OTC)", "AVAUSD_otc"),
+    ("Ripple (OTC)", "XRPUSD_otc"),
+    ("Cosmos (OTC)", "ATOUSD_otc"),
+    ("Polkadot (OTC)", "DOTUSD_otc"),
+    ("Zcash (OTC)", "ZECUSD_otc"),
+    ("Litecoin (OTC)", "LTCUSD_otc"),
+    # --- Commodities OTC ---
+    ("UKBrent (OTC)", "UKBrent_otc"),
+    ("Gold (OTC)", "XAUUSD_otc"),
+    ("Silver (OTC)", "XAGUSD_otc"),
+    ("USCrude (OTC)", "USCrude_otc"),
+]
+
+# Indices excluded (low payout / not used for this bot):
+# Nikkei 225, S&P/ASX 200, CAC 40, FTSE 100, Hong Kong 50, IBEX 35, EURO STOXX 50
