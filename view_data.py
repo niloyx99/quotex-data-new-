@@ -30,10 +30,25 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-os.chdir(SCRIPT_DIR)
+# On Vercel /var/task is read-only — writable work dir must be /tmp
+if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
+    _WORKDIR = Path(os.getenv("QUOTEX_ROOT") or "/tmp/quotex-data")
+    _WORKDIR.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chdir(_WORKDIR)
+    except OSError:
+        pass
+else:
+    _WORKDIR = SCRIPT_DIR
+    os.chdir(SCRIPT_DIR)
 sys.path.insert(0, str(SCRIPT_DIR))
 
-DATA_DIR = SCRIPT_DIR / "data"
+DATA_DIR = _WORKDIR / "data"
+
+
+def quotex_root() -> str:
+    """Directory where pyquotex writes session.json (must be writable)."""
+    return str(_WORKDIR)
 # Local default 8787; cloud platforms inject PORT. Bind 0.0.0.0 for deploy.
 HOST = (os.getenv("HOST") or os.getenv("BIND_HOST") or "0.0.0.0").strip() or "0.0.0.0"
 PORT = int(os.getenv("PORT") or os.getenv("VIEWER_PORT") or "8787")
@@ -706,7 +721,7 @@ async def _fetch_symbol_once_async(query: str) -> bool:
         password=password,
         lang="en",
         host="market-qx.trade",
-        root_path=str(SCRIPT_DIR),
+        root_path=quotex_root(),
     )
     client.debug_ws_enable = False
 
@@ -785,7 +800,7 @@ async def live_worker() -> None:
         password=password,
         lang="en",
         host="market-qx.trade",
-        root_path=str(SCRIPT_DIR),
+        root_path=quotex_root(),
     )
     client.debug_ws_enable = False
 
