@@ -4,6 +4,9 @@
 .env
 session.json
 *.json
+!vercel.json
+!package.json
+!tsconfig.json
 
 # ===========================
 # DATA FILES — TOO LARGE
