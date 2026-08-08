@@ -1,0 +1,14 @@
+.env
+session.json
+*.csv
+*.zip
+.venv/
+.venv311/
+venv/
+__pycache__/
+*.pyc
+.git/
+.vscode/
+.idea/
+data/*.csv
+oldchat*.md

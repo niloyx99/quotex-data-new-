@@ -34,8 +34,9 @@ os.chdir(SCRIPT_DIR)
 sys.path.insert(0, str(SCRIPT_DIR))
 
 DATA_DIR = SCRIPT_DIR / "data"
-HOST = "127.0.0.1"
-PORT = 8787
+# Local default 8787; cloud platforms inject PORT. Bind 0.0.0.0 for deploy.
+HOST = (os.getenv("HOST") or os.getenv("BIND_HOST") or "0.0.0.0").strip() or "0.0.0.0"
+PORT = int(os.getenv("PORT") or os.getenv("VIEWER_PORT") or "8787")
 PERIOD = 60  # 1m — best for candle signal bots
 HISTORY_KEEP = 360  # keep up to ~6h in memory after fetch
 CANDLE_BARS = 120  # request last ~2h only (broker ~200 bar limit)
@@ -864,16 +865,22 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    global HOST, PORT
+
+    from dotenv import load_dotenv
+
+    load_dotenv(SCRIPT_DIR / ".env")
+    HOST = (os.getenv("HOST") or os.getenv("BIND_HOST") or "0.0.0.0").strip() or "0.0.0.0"
+    PORT = int(os.getenv("PORT") or os.getenv("VIEWER_PORT") or "8787")
+
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     replace_markets({})
     set_meta(live=False, status="starting")
 
     # Mongo: qxqueen.market_live (compact upserts)
     try:
-        from dotenv import load_dotenv
         from mongo_store import init_mongo, status as mongo_status
 
-        load_dotenv(SCRIPT_DIR / ".env")
         init_mongo()
         print(f"  Mongo: {mongo_status()}")
     except Exception as e:
@@ -881,20 +888,37 @@ def main() -> None:
 
     start_live_thread()
 
-    url = f"http://{HOST}:{PORT}/"
+    display_host = "127.0.0.1" if HOST in ("0.0.0.0", "::") else HOST
+    url = f"http://{display_host}:{PORT}/"
     demo = f"{url}?symbol=NZDUSD_otc&history=30"
     server = ThreadingHTTPServer((HOST, PORT), Handler)
 
     print("=" * 60)
     print("  QUOTEX SIGNAL-BOT FEED  (1m OHLC + payout)")
     print("=" * 60)
-    print(f"  {demo}")
+    print(f"  bind: {HOST}:{PORT}")
+    print(f"  local: {demo}")
     print("  One market at a time via ?symbol=ASSET")
     print("  Compact bars: date/time/OHLC/direction/volume/payout")
     print("  Press Ctrl+C to stop")
     print("=" * 60)
 
-    threading.Timer(0.8, lambda: webbrowser.open(demo)).start()
+    open_browser = (os.getenv("OPEN_BROWSER") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    cloud = any(
+        os.getenv(k)
+        for k in (
+            "RAILWAY_ENVIRONMENT",
+            "RENDER",
+            "FLY_APP_NAME",
+            "K_SERVICE",
+        )
+    )
+    if open_browser or (not cloud and HOST in ("127.0.0.1", "localhost")):
+        threading.Timer(0.8, lambda: webbrowser.open(demo)).start()
 
     try:
         server.serve_forever()
